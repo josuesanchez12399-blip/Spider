@@ -15,9 +15,14 @@ jobs:
 
       - name: Extraer ZIP en carpeta temporal
         run: |
-          test -f vortex-ops-mejorado.zip
+          ZIP_FILE="Spiderman-Camino-a-temu.zip"
+          if [ ! -f "$ZIP_FILE" ]; then
+            ZIP_FILE=$(ls *.zip | head -n 1)
+          fi
+          test -n "$ZIP_FILE"
+          echo "Extrayendo $ZIP_FILE"
           mkdir -p /tmp/vortex_src
-          unzip -q vortex-ops-mejorado.zip -d /tmp/vortex_src
+          unzip -q "$ZIP_FILE" -d /tmp/vortex_src
           ls -la /tmp/vortex_src
 
       - name: Localizar raíz del proyecto
@@ -38,16 +43,8 @@ jobs:
           npm install --legacy-peer-deps --no-audit --no-fund
           npm run build
           npm install --no-save --legacy-peer-deps @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-
           rm -f capacitor.config.ts
-          cat <<'EOF' > capacitor.config.json
-          {
-            "appId": "com.vortexops.game",
-            "appName": "Vortex Ops",
-            "webDir": "dist"
-          }
-          EOF
-
+          node -e 'const fs = require("fs"); fs.writeFileSync("capacitor.config.json", JSON.stringify({ appId: "com.spider.temu.game", appName: "Spiderman Camino a Temu", webDir: "dist" }, null, 2));'
           if [ ! -d android ]; then
             npx cap add android
           fi
@@ -68,5 +65,5 @@ jobs:
       - name: Subir APK listo
         uses: actions/upload-artifact@v4
         with:
-          name: VortexOps-debug-apk
+          name: Spider-debug-apk
           path: ${{ steps.root.outputs.dir }}/android/app/build/outputs/apk/debug/app-debug.apk
