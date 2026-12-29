@@ -8,6 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Descargar repo
@@ -20,16 +21,13 @@ jobs:
             ZIP_FILE=$(ls *.zip | head -n 1)
           fi
           test -n "$ZIP_FILE"
-          echo "Extrayendo $ZIP_FILE"
           mkdir -p /tmp/vortex_src
           unzip -q "$ZIP_FILE" -d /tmp/vortex_src
-          ls -la /tmp/vortex_src
 
       - name: Localizar raíz del proyecto
         id: root
         run: |
           PROJECT_DIR=$(find /tmp/vortex_src -maxdepth 3 -name "package.json" -not -path "*/node_modules/*" | head -n 1 | xargs dirname)
-          echo "Usando PROJECT_DIR=$PROJECT_DIR"
           echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
       - name: Configurar Node.js
@@ -41,7 +39,8 @@ jobs:
         working-directory: ${{ steps.root.outputs.dir }}
         run: |
           npm install --legacy-peer-deps --no-audit --no-fund
-          npm run build
+          export NODE_OPTIONS="--max-old-space-size=6144"
+          npx vite build --logLevel info
           npm install --no-save --legacy-peer-deps @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           rm -f capacitor.config.ts
           node -e 'const fs = require("fs"); fs.writeFileSync("capacitor.config.json", JSON.stringify({ appId: "com.spider.temu.game", appName: "Spiderman Camino a Temu", webDir: "dist" }, null, 2));'
