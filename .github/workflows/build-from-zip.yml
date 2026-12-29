@@ -21,13 +21,16 @@ jobs:
             ZIP_FILE=$(ls *.zip | head -n 1)
           fi
           test -n "$ZIP_FILE"
+          echo "Extrayendo $ZIP_FILE"
           mkdir -p /tmp/vortex_src
           unzip -q "$ZIP_FILE" -d /tmp/vortex_src
+          ls -la /tmp/vortex_src
 
       - name: Localizar raíz del proyecto
         id: root
         run: |
           PROJECT_DIR=$(find /tmp/vortex_src -maxdepth 3 -name "package.json" -not -path "*/node_modules/*" | head -n 1 | xargs dirname)
+          echo "Usando PROJECT_DIR=$PROJECT_DIR"
           echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
       - name: Configurar Node.js
@@ -35,12 +38,22 @@ jobs:
         with:
           node-version: 20
 
-      - name: Instalar, compilar y sincronizar Capacitor
+      - name: Diagnosticar y compilar Vite
         working-directory: ${{ steps.root.outputs.dir }}
         run: |
           npm install --legacy-peer-deps --no-audit --no-fund
+          echo "=== TAMAÑOS ==="
+          du -sh . src public 2>/dev/null | sort -h
+          echo "=== ARCHIVOS EN SRC ==="
+          find src -type f | wc -l
+          find src -type f -exec du -h {} + 2>/dev/null | sort -hr | head -n 20
+          echo "=== BUILD CON TIMEOUT ==="
           export NODE_OPTIONS="--max-old-space-size=6144"
-          npx vite build --logLevel info
+          timeout 90 npx vite build --logLevel info
+
+      - name: Configurar y sincronizar Capacitor
+        working-directory: ${{ steps.root.outputs.dir }}
+        run: |
           npm install --no-save --legacy-peer-deps @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           rm -f capacitor.config.ts
           node -e 'const fs = require("fs"); fs.writeFileSync("capacitor.config.json", JSON.stringify({ appId: "com.spider.temu.game", appName: "Spiderman Camino a Temu", webDir: "dist" }, null, 2));'
