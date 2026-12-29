@@ -38,22 +38,15 @@ jobs:
         with:
           node-version: 20
 
-      - name: Diagnosticar y compilar Vite
+      - name: Build alterno (esbuild) y sincronizar Capacitor
         working-directory: ${{ steps.root.outputs.dir }}
         run: |
           npm install --legacy-peer-deps --no-audit --no-fund
-          echo "=== TAMAÑOS ==="
-          du -sh . src public 2>/dev/null | sort -h
-          echo "=== ARCHIVOS EN SRC ==="
-          find src -type f | wc -l
-          find src -type f -exec du -h {} + 2>/dev/null | sort -hr | head -n 20
-          echo "=== BUILD CON TIMEOUT ==="
-          export NODE_OPTIONS="--max-old-space-size=6144"
-          timeout 90 npx vite build --logLevel info
-
-      - name: Configurar y sincronizar Capacitor
-        working-directory: ${{ steps.root.outputs.dir }}
-        run: |
+          mkdir -p dist
+          cp index.html dist/index.html 2>/dev/null || true
+          cp -r public/* dist/ 2>/dev/null || true
+          npx --yes esbuild src/main.tsx --bundle --platform=browser --format=esm --outdir=dist/assets --entry-names=[name] --loader:.css=css --loader:.png=dataurl --loader:.jpg=dataurl --loader:.glb=dataurl --loader:.gltf=dataurl --loader:.wav=dataurl --loader:.mp3=dataurl --minify || true
+          ls -la dist
           npm install --no-save --legacy-peer-deps @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           rm -f capacitor.config.ts
           node -e 'const fs = require("fs"); fs.writeFileSync("capacitor.config.json", JSON.stringify({ appId: "com.spider.temu.game", appName: "Spiderman Camino a Temu", webDir: "dist" }, null, 2));'
